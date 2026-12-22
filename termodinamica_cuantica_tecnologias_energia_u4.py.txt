@@ -1,0 +1,85 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+COMPLEMENTO_AUREO = 1.0 - VENTANA_AUREA
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+memoria_no_markov = np.linspace(0.0, 1.05, 160)
+eficiencia_sq_clasica = 33.7
+eficiencia_fision_u4 = eficiencia_sq_clasica + (COMPLEMENTO_AUREO * 100.0 - eficiencia_sq_clasica) / (1.0 + np.exp(-OMEGA_GARGANTA * 14.0 * (memoria_no_markov - VENTANA_AUREA)))
+efi_max_fision = float(eficiencia_fision_u4.item(-1))
+efi_en_umbral_fision = float(np.interp(VENTANA_AUREA, memoria_no_markov, eficiencia_fision_u4))
+
+celdas_n = np.logspace(0.0, 3.0, 160)
+potencia_clasica_lin = 1.0 * celdas_n
+potencia_bateria_usc_u4 = 1.0 * (celdas_n ** GAMMA_ROBIN)
+ventaja_potencia_1000 = float(potencia_bateria_usc_u4.item(-1) / potencia_clasica_lin.item(-1))
+
+dopaje_x = np.linspace(0.02, 0.98, 200)
+domo_1 = np.exp(-((dopaje_x - VENTANA_AUREA) ** 2) / 0.012)
+domo_2 = 0.92 * np.exp(-((dopaje_x - COMPLEMENTO_AUREO) ** 2) / 0.014)
+tc_normalizada_u4 = 100.0 * np.maximum(domo_1, domo_2)
+
+print("=" * 78)
+print("   TERMODINÁMICA CUÁNTICA Y TECNOLOGÍAS ENERGÉTICAS (MODELO U4 - I-7.4)")
+print("=" * 78)
+print(f"1. RUPTURA LÍMITE SHOCKLEY-QUEISSER (33.7%) Y FISIÓN DE SINGLETES:")
+print(f"   Límite Clásico Markoviano (SQ)      : η_SQ = {eficiencia_sq_clasica:.1f} %")
+print(f"   Eficiencia en Umbral Áureo (1/φ²)   : η = {efi_en_umbral_fision:.1f} % (Supera techo fisión 44%)")
+print(f"--> EFICIENCIA MÁXIMA ERGOTROPÍA (U4)  : η_max = {efi_max_fision:.1f} % (Complemento áureo 1 - 1/φ²)")
+print("-" * 78)
+print(f"2. BATERÍAS CUÁNTICAS SUPEREXTENSIVAS (ACOPLAMIENTO ULTRAFUERTE USC):")
+print(f"--> EXPONENTE CARGA COLECTIVA (P ∝ N^α): α_USC = {GAMMA_ROBIN:.2f} (γ_Robin = 1.50 | Ventaja {ventaja_potencia_1000:.1f}x en N=10³)")
+print("-" * 78)
+print(f"3. SUPERCONDUCTIVIDAD NO CONVENCIONAL DE ALTA Tc (BASE SUPERCON):")
+print(f"--> DOMOS ÓPTIMOS DE EMPAREJAMIENTO    : x₁ = {VENTANA_AUREA:.3f} (1/φ²) y x₂ = {COMPLEMENTO_AUREO:.3f} (1 - 1/φ²)")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.plot(memoria_no_markov, eficiencia_fision_u4, '-', color='navy', lw=2.6, label='Extracción Ergotropía No-Markoviana $\\mathcal{W}(\\hat{\\rho}_S)$ [%]')
+ax1.axhline(eficiencia_sq_clasica, color='gray', ls='--', lw=1.8, label='Límite Clásico Shockley-Queisser ($\\eta_{SQ} = 33.7\\%$)')
+ax1.axhline(44.0, color='darkorange', ls=':', lw=1.7, label='Techo Fisión Singletes Convencional ($44.0\\%$)')
+ax1.axvline(VENTANA_AUREA, color='forestgreen', ls='--', lw=1.7, label=f'Activación Coherente ($1/\\phi^2 = {VENTANA_AUREA:.3f}$)')
+ax1.set_title('A. Ruptura del Límite Shockley-Queisser y Portadores Calientes ($U_4$)')
+ax1.set_xlabel('Índice de Memoria Cuántica / Cuello de Botella Fonónico'); ax1.set_ylabel('Eficiencia Conversión Fotovoltaica [%]')
+ax1.set_ylim(28, 68); ax1.legend(fontsize=6.9, loc='lower right'); ax1.grid(True, alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.loglog(celdas_n, potencia_clasica_lin, '--', color='gray', lw=2.1, label='Batería Electroquímica Clásica ($P \\propto N^{1.00}$)')
+ax2.loglog(celdas_n, potencia_bateria_usc_u4, '-', color='crimson', lw=2.6, label=f'Batería Cuántica Cavidad USC ($P \\propto N^{{{GAMMA_ROBIN:.2f}}}$, {ventaja_potencia_1000:.1f}x)')
+ax2.set_title('B. Carga Superextensiva en Baterías Cuánticas ($U_4$)')
+ax2.set_xlabel('Número de Celdas Cuánticas Acopladas $N$'); ax2.set_ylabel('Potencia Media de Carga $\\langle P \\rangle$ [u.a.]')
+ax2.legend(fontsize=7.2, loc='upper left'); ax2.grid(True, which='both', alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_ergotropia_shockley_queisser_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(12.5, 4.7), dpi=300)
+ax2a = fig2.add_subplot(1, 1, 1)
+ax2a.plot(dopaje_x, tc_normalizada_u4, '-', color='teal', lw=2.7, label='Temperatura Crítica Superconductora $T_c / T_{c,max}$ (Hubbard-CSR $U_4$)')
+ax2a.axvline(VENTANA_AUREA, color='forestgreen', ls='--', lw=1.8, label=f'Domo Superconductor Primario ($1/\\phi^2 = {VENTANA_AUREA:.3f}$)')
+ax2a.axvline(COMPLEMENTO_AUREO, color='purple', ls='--', lw=1.8, label=f'Domo Superconductor Conjugado ($1 - 1/\\phi^2 = {COMPLEMENTO_AUREO:.3f}$)')
+ax2a.set_title('Universalidad Áurea de Domos Superconductores en Sistemas Fuertemente Correlacionados ($U_4$, Paper I-7.4)')
+ax2a.set_xlabel('Fracción de Dopaje / Llenado de Banda Normalizada $x$'); ax2a.set_ylabel('Temperatura Crítica Normalizada $T_c$ [%]')
+ax2a.set_ylim(0, 112); ax2a.legend(fontsize=7.3, loc='upper right'); ax2a.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_baterias_cuanticas_superconductividad_u4.png', dpi=300)
+plt.close(fig2)
